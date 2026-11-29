@@ -15,7 +15,7 @@ check() {
     row "$label" "MISSING ($1 not on PATH)"; fail=1; return
   fi
   local out
-  out=$("$$@" 2>&1 | head -n 1)
+  out=$("$@" 2>&1 | head -n 1)
   row "$label" "${out:-ok}"
 }
 
