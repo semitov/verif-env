@@ -15,7 +15,7 @@ check() {
     row "$label" "MISSING ($1 not on PATH)"; fail=1; return
   fi
   local out
-  out=$("$@" 2>&1 | head -n 1)
+  out=$("$$@" 2>&1 | head -n 1)
   row "$label" "${out:-ok}"
 }
 
@@ -35,6 +35,11 @@ present "yosys-smtbmc"   yosys-smtbmc
 check   "boolector"      boolector --version
 check   "bitwuzla"       bitwuzla --version
 check   "yices"          yices-smt2 --version
+echo
+echo "HDL editor tools"
+check   "verible-ls"     verible-verilog-ls --version
+present "verible-format" verible-verilog-format
+present "verible-lint"   verible-verilog-lint
 echo
 echo "RISC-V"
 present "spike"          spike
