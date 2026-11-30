@@ -102,6 +102,8 @@ RUN case "${TARGETARCH:-amd64}" in \
 
 # Verible: language server, formatter, and style linter for Verilog/SystemVerilog.
 # Static multi-arch releases from chipsalliance; pinned like OSS CAD Suite.
+# Release tarballs ship directories as mode 0700; chmod so non-root user "dev"
+# can traverse /opt/verible/bin (otherwise check-tools reports MISSING).
 RUN case "${TARGETARCH:-amd64}" in \
       amd64) VERIBLE_ARCH=x86_64 ;; \
       arm64) VERIBLE_ARCH=arm64 ;; \
@@ -109,7 +111,9 @@ RUN case "${TARGETARCH:-amd64}" in \
     esac \
  && curl -fsSL "https://github.com/chipsalliance/verible/releases/download/${VERIBLE_VERSION}/verible-${VERIBLE_VERSION}-linux-static-${VERIBLE_ARCH}.tar.gz" \
     | tar -xz -C /opt \
- && mv "/opt/verible-${VERIBLE_VERSION}" /opt/verible
+ && mv "/opt/verible-${VERIBLE_VERSION}" /opt/verible \
+ && chmod -R a+rX /opt/verible \
+ && /opt/verible/bin/verible-verilog-ls --version
 
 # Spike and riscv-tests from the build stages
 COPY --from=spike-build /opt/spike /opt/spike
