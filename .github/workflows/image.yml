@@ -4,6 +4,11 @@
 # Runs when anything in docker/ changes on main, or by hand from the Actions tab.
 # The first run takes about an hour: the arm64 half (for Apple Silicon Macs)
 # is built under emulation. Later runs reuse the build cache and are much faster.
+#
+# After a successful multi-arch push, notify consumer repos (repository_dispatch
+# type image-updated) so they can smoke-test the new :sha-<git-sha> tag and bump
+# their image.lock. Requires the Verif GitHub App installed on this repo and each
+# consumer, with vars.VERIF_APP_ID / secrets.VERIF_APP_PRIVATE_KEY set here.
 
 name: Build verification image
 
@@ -79,3 +84,31 @@ jobs:
             ${{ env.IMAGE }}:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  notify:
+    name: notify consumers
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        repository:
+          - RV32I-datapath-design-verif
+    steps:
+      - name: Mint dispatch token
+        id: token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.VERIF_APP_ID }}
+          private-key: ${{ secrets.VERIF_APP_PRIVATE_KEY }}
+          owner: semitov
+          repositories: ${{ matrix.repository }}
+          permission-actions: write
+
+      - name: repository_dispatch → image-updated
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ steps.token.outputs.token }}
+          repository: semitov/${{ matrix.repository }}
+          event-type: image-updated
+          client-payload: '{"sha": "${{ github.sha }}"}'
