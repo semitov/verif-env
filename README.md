@@ -11,7 +11,7 @@ Image (public): [`ghcr.io/semitov/semitov-verif-env:latest`](https://ghcr.io/sem
 | --- | --- |
 | Verilator, Yosys, SymbiYosys, SMT solvers | Via [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) |
 | cocotb, pyuvm, cocotb-coverage | Python verification (pinned in `docker/requirements.txt`) |
-| Spike (lowRISC cosim), riscv-tests, riscv-formal | ISA sim, tests, formal checkers |
+| Spike (lowRISC cosim), ACT4, riscv-formal | ISA sim, [Architectural Certification Tests](https://github.com/riscv/riscv-arch-test) (ACT4 Framework; replaces deprecated RISCOF), formal checkers |
 | RISC-V GCC | Bare-metal RV32 programs (`gcc-riscv64-unknown-elf`) |
 
 First-day guide: **[docs/SETUP.md](docs/SETUP.md)**.
@@ -110,7 +110,7 @@ Every version is pinned:
 | --- | --- |
 | Verilator, Yosys, SymbiYosys, solvers | `OSS_CAD_SUITE_DATE` in `docker/Dockerfile` |
 | Spike | `SPIKE_COMMIT` (lowRISC `ibex_cosim`) |
-| riscv-formal / riscv-tests | Their `*_COMMIT` ARGs in the Dockerfile |
+| riscv-formal / ACT4 (`riscv-arch-test`) | Their `*_COMMIT` ARGs in the Dockerfile |
 | Python packages | `docker/requirements.txt` |
 | Base OS / RISC-V GCC | `ubuntu:24.04` + distro package |
 
