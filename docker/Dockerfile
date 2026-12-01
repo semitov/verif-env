@@ -64,6 +64,7 @@ FROM ${BASE_IMAGE}
 
 ARG TARGETARCH
 ARG OSS_CAD_SUITE_DATE=2026-11-17
+ARG VERIBLE_VERSION=v0.0-4302-gc6b29d62
 ARG RISCV_FORMAL_REPO=https://github.com/YosysHQ/riscv-formal.git
 ARG RISCV_FORMAL_COMMIT=c992aa61fdfe0846c5ed90324c596202a1c69b76
 ARG USERNAME=dev
@@ -99,6 +100,21 @@ RUN case "${TARGETARCH:-amd64}" in \
  && curl -fsSL "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${OSS_CAD_SUITE_DATE}/oss-cad-suite-linux-${OCS_ARCH}-$(echo ${OSS_CAD_SUITE_DATE} | tr -d -).tgz" \
     | tar -xz -C /opt
 
+# Verible: language server, formatter, and style linter for Verilog/SystemVerilog.
+# Static multi-arch releases from chipsalliance; pinned like OSS CAD Suite.
+# Release tarballs ship directories as mode 0700; chmod so non-root user "dev"
+# can traverse /opt/verible/bin (otherwise check-tools reports MISSING).
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) VERIBLE_ARCH=x86_64 ;; \
+      arm64) VERIBLE_ARCH=arm64 ;; \
+      *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL "https://github.com/chipsalliance/verible/releases/download/${VERIBLE_VERSION}/verible-${VERIBLE_VERSION}-linux-static-${VERIBLE_ARCH}.tar.gz" \
+    | tar -xz -C /opt \
+ && mv "/opt/verible-${VERIBLE_VERSION}" /opt/verible \
+ && chmod -R a+rX /opt/verible \
+ && /opt/verible/bin/verible-verilog-ls --version
+
 # Spike and riscv-tests from the build stages
 COPY --from=spike-build /opt/spike /opt/spike
 COPY --from=riscv-tests-build /opt/riscv-tests /opt/riscv-tests
@@ -118,7 +134,7 @@ RUN python3 -m venv /opt/venv \
 
 # PATH order matters: the venv's python3 comes before the one bundled in
 # OSS CAD Suite, so cocotb, pyuvm and friends are always the pinned ones.
-ENV PATH=/opt/venv/bin:/opt/spike/bin:/opt/oss-cad-suite/bin:${PATH} \
+ENV PATH=/opt/venv/bin:/opt/spike/bin:/opt/verible/bin:/opt/oss-cad-suite/bin:${PATH} \
     VIRTUAL_ENV=/opt/venv \
     RISCV_FORMAL=/opt/riscv-formal \
     RISCV_TESTS=/opt/riscv-tests \

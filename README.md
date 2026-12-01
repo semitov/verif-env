@@ -13,6 +13,7 @@ Image (public): [`ghcr.io/semitov/semitov-verif-env:latest`](https://ghcr.io/sem
 | cocotb, pyuvm, cocotb-coverage | Python verification (pinned in `docker/requirements.txt`) |
 | Spike (lowRISC cosim), ACT4, riscv-formal | ISA sim, [Architectural Certification Tests](https://github.com/riscv/riscv-arch-test) (ACT4 Framework; replaces deprecated RISCOF), formal checkers |
 | RISC-V GCC | Bare-metal RV32 programs (`gcc-riscv64-unknown-elf`) |
+| Verible | Verilog/SystemVerilog language server, formatter, and style linter |
 
 First-day guide: **[docs/SETUP.md](docs/SETUP.md)**.
 
@@ -23,7 +24,7 @@ You do **not** need to clone this repository to do verification work. Copy
 project repo you are working on, then open that project in the container.
 
 1. Install [Git](https://git-scm.com/), [Docker](https://docs.docker.com/get-docker/), and [VS Code](https://code.visualstudio.com/) with the **Dev Containers** extension (`ms-vscode-remote.remote-containers`).
-2. **Windows:** use **WSL2** before anything else. Install WSL (`wsl --install` in an admin PowerShell, then reboot), install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL2 backend, enable your Ubuntu distro under Docker Desktop → Settings → Resources → WSL integration, and install the **WSL** extension in VS Code. Clone and open project repos **inside WSL** (for example `~/my-project`), not on `C:\`.
+2. **Windows:** use **WSL2** before anything else. Install WSL (`wsl --install` in an admin PowerShell, then reboot), install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL2 backend, enable your Ubuntu distro under Docker Desktop → Settings → Resources → WSL integration, and install the **WSL** extension in VS Code. Clone and open project repos **inside WSL** (for example `~/my-project`), not on `C:\`. 
 3. **macOS / Linux:** install Docker (Docker Desktop on macOS; Docker Engine on Linux, then `sudo usermod -aG docker $USER` and log out/in).
 4. Log in to GHCR so Docker can pull the image (once per machine):
    1. On GitHub: profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)** → **Generate new token (classic)**.
@@ -109,6 +110,7 @@ Every version is pinned:
 | Tool | Pin location |
 | --- | --- |
 | Verilator, Yosys, SymbiYosys, solvers | `OSS_CAD_SUITE_DATE` in `docker/Dockerfile` |
+| Verible | `VERIBLE_VERSION` in `docker/Dockerfile` |
 | Spike | `SPIKE_COMMIT` (lowRISC `ibex_cosim`) |
 | riscv-formal / ACT4 (`riscv-arch-test`) | Their `*_COMMIT` ARGs in the Dockerfile |
 | Python packages | `docker/requirements.txt` |

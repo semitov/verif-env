@@ -36,6 +36,11 @@ check   "boolector"      boolector --version
 check   "bitwuzla"       bitwuzla --version
 check   "yices"          yices-smt2 --version
 echo
+echo "HDL editor tools"
+check   "verible-ls"     verible-verilog-ls --version
+present "verible-format" verible-verilog-format
+present "verible-lint"   verible-verilog-lint
+echo
 echo "RISC-V"
 present "spike"          spike
 check   "dtc"            dtc --version
