@@ -159,7 +159,7 @@ jobs:
           private-key: ${{ secrets.VERIF_APP_PRIVATE_KEY }}
           owner: semitov
           repositories: ${{ matrix.repository }}
-          permission-actions: write
+          permission-contents: write
 
       - name: repository_dispatch → image-updated
         uses: peter-evans/repository-dispatch@v3
