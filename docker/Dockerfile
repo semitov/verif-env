@@ -82,12 +82,23 @@ LABEL org.opencontainers.image.title="semitov-verif" \
 #    the Compiler team's custom toolchain brings its own when the firmware needs one)
 #  - device-tree-compiler: needed by Spike at run time
 #  - iproute2: create the TAP interface (Step 6)
-RUN apt-get update \
+#  - bash-completion: tab completion. Ubuntu's /etc/skel/.bashrc already sources it;
+#    the package is what was missing, including git's completion.
+#  - vim, neovim, and the search/pager tools: a usable shell inside the container
+# The Ubuntu image excludes /usr/share/man and /usr/share/doc. man-db is useless
+# without the pages, and fzf's Ctrl-R script is under doc/. Keep the locale and
+# other-doc excludes so gcc's HTML documentation stays out of the image.
+RUN sed -i '/path-exclude=\/usr\/share\/man/d' /etc/dpkg/dpkg.cfg.d/excludes \
+ && printf '%s\n' 'path-include=/usr/share/doc/fzf/*' >> /etc/dpkg/dpkg.cfg.d/excludes \
+ && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential ccache ca-certificates curl device-tree-compiler git \
       gcc-riscv64-unknown-elf \
       iproute2 iputils-ping less liblz4-dev make nano perl zlib1g-dev \
       python3 python3-dev python3-venv sudo xz-utils \
+      bash-completion bat fd-find file fzf git-delta htop jq lsof man-db \
+      neovim openssh-client procps psmisc ripgrep rsync shellcheck tmux tree \
+      unzip vim wget zip \
  && rm -rf /var/lib/apt/lists/*
 
 # OSS CAD Suite: Verilator, Yosys, SymbiYosys, SMT solvers and more,
@@ -140,7 +151,10 @@ ENV PATH=/opt/venv/bin:/opt/spike/bin:/opt/verible/bin:/opt/oss-cad-suite/bin:${
     RISCV_TESTS=/opt/riscv-tests \
     PKG_CONFIG_PATH=/opt/spike/lib/pkgconfig \
     CCACHE_DIR=/home/${USERNAME}/.cache/ccache \
-    LANG=C.UTF-8
+    LANG=C.UTF-8 \
+    EDITOR=nvim \
+    VISUAL=nvim \
+    STARSHIP_CONFIG=/etc/starship.toml
 
 # Helper scripts
 COPY check-tools.sh /usr/local/bin/check-tools
@@ -156,6 +170,199 @@ RUN (userdel -r ubuntu 2>/dev/null || true) \
  && chmod 0440 "/etc/sudoers.d/${USERNAME}" \
  && mkdir -p "/home/${USERNAME}/.cache/ccache" \
  && chown -R "${USER_UID}:${USER_GID}" "/home/${USERNAME}"
+
+# GitHub CLI and Starship. Pinned here, after the toolchain, so a version bump
+# does not rebuild Verilator or Spike. gh's .deb installs its completion into
+# the bash-completion directory; bash loads that file the first time you type gh.
+# The prompt matches the host Powerlevel10k classic config: grey powerline,
+# round outer caps, two lines, 24-hour clock. The powerline glyphs need a Nerd Font
+# in the terminal, the same font the host already uses for that prompt.
+ARG GH_VERSION=2.106.1
+ARG STARSHIP_VERSION=1.28.0
+RUN bash <<'EOS'
+set -euo pipefail
+# Starship publishes a glibc build for amd64 only. The arm64 archive is musl,
+# statically linked, and runs on Ubuntu's glibc.
+case "${TARGETARCH:-amd64}" in
+  amd64) GH_ARCH=amd64; STARSHIP_TARGET=x86_64-unknown-linux-gnu ;;
+  arm64) GH_ARCH=arm64; STARSHIP_TARGET=aarch64-unknown-linux-musl ;;
+  *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;;
+esac
+curl -fsSL -o /tmp/gh.deb \
+  "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${GH_ARCH}.deb"
+dpkg -i /tmp/gh.deb
+rm /tmp/gh.deb
+test -s /usr/share/bash-completion/completions/gh
+curl -fsSL \
+  "https://github.com/starship/starship/releases/download/v${STARSHIP_VERSION}/starship-${STARSHIP_TARGET}.tar.gz" \
+  | tar -xz -C /usr/local/bin starship
+chmod 755 /usr/local/bin/starship
+ln -sfn /usr/bin/fdfind /usr/local/bin/fd
+ln -sfn /usr/bin/batcat /usr/local/bin/bat
+gh --version
+starship --version
+
+# Quoted heredoc: Starship reads the $names itself. They must not expand here.
+cat > /etc/starship.toml << 'EOF'
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# Host prompt: Powerlevel10k classic (nerdfont powerline, two lines, 24h time).
+# Colors are that config's palette: background 238, directory 39, clean git 76,
+# dirty git 178, prompt 76/196, clock 66.
+# No Python segment. VIRTUAL_ENV=/opt/venv is set for every shell in this image,
+# so a venv module would sit on the prompt even when you did not activate one.
+
+add_newline = true
+
+palette = 'p10k'
+
+format = """
+[](fg:segment)\
+$os\
+$directory\
+$git_branch\
+$git_status\
+[](fg:segment)\
+$fill\
+[](fg:segment)\
+$cmd_duration\
+$jobs\
+$username\
+$time\
+[](fg:segment)\
+$line_break\
+$character"""
+
+[palettes.p10k]
+segment = '#444444'
+osfg = '#eeeeee'
+dir = '#00afff'
+git = '#5fd700'
+dirty = '#d7af00'
+err = '#ff0000'
+dim = '#a8a8a8'
+jobs = '#00afaf'
+timefg = '#5f8787'
+
+[fill]
+symbol = ' '
+
+[os]
+disabled = false
+style = 'bg:segment fg:osfg'
+format = '[ $symbol ]($style)'
+
+[os.symbols]
+Ubuntu = '󰕈'
+Linux = '󰌽'
+Debian = '󰣚'
+
+[directory]
+style = 'bg:segment fg:dir'
+format = '[$path ]($style)[$read_only]($read_only_style)'
+truncation_length = 6
+truncation_symbol = '…/'
+home_symbol = '~'
+read_only = ' '
+read_only_style = 'bg:segment fg:err'
+
+[git_branch]
+symbol = ''
+style = 'bg:segment fg:git'
+format = '[$symbol $branch ]($style)'
+
+[git_status]
+style = 'bg:segment fg:dirty'
+# The () group is omitted when there is nothing to report, so a clean repo
+# does not leave a coloured gap before the powerline cap.
+format = '([($all_status$ahead_behind )]($style))'
+
+[cmd_duration]
+min_time = 3000
+format = '[ took $duration]($style)'
+style = 'bg:segment fg:dim'
+show_milliseconds = false
+show_notifications = false
+
+[jobs]
+symbol = '⚙'
+format = '[ $symbol]($style)'
+style = 'bg:segment fg:jobs'
+
+[username]
+show_always = false
+format = '[ $user]($style)'
+style_user = 'bg:segment fg:dim'
+style_root = 'bg:segment fg:dirty'
+
+[time]
+disabled = false
+time_format = '%H:%M:%S'
+format = '[ at $time ]($style)'
+style = 'bg:segment fg:timefg'
+
+[character]
+success_symbol = '[❯](bold #5fd700)'
+error_symbol = '[❯](bold #ff0000)'
+EOF
+
+python3 - << 'PY'
+from pathlib import Path
+p = Path("/etc/bash.bashrc")
+text = p.read_text()
+old = """# enable bash completion in interactive shells
+#if ! shopt -oq posix; then
+#  if [ -f /usr/share/bash-completion/bash_completion ]; then
+#    . /usr/share/bash-completion/bash_completion
+#  elif [ -f /etc/bash_completion ]; then
+#    . /etc/bash_completion
+#  fi
+#fi
+"""
+new = """# enable bash completion in interactive shells
+if ! shopt -oq posix; then
+  if [ -f /usr/share/bash-completion/bash_completion ]; then
+    . /usr/share/bash-completion/bash_completion
+  elif [ -f /etc/bash_completion ]; then
+    . /etc/bash_completion
+  fi
+fi
+"""
+if old not in text:
+    raise SystemExit("bash.bashrc completion block not found")
+p.write_text(text.replace(old, new, 1))
+PY
+
+# ~/.bashrc sets PS1 after /etc/bash.bashrc, so Starship has to be appended there
+# or the stock prompt replaces it. Skel covers users created later; root and the
+# dev user already have a bashrc copied before this layer.
+append_shell() {
+  local rc=$1
+  [ -f "$rc" ] || return 0
+  cat >> "$rc" << 'EOF'
+
+# Ubuntu's fzf package puts **<Tab> in the bash-completion file, which is only
+# sourced once you complete the fzf command itself. Load it up front.
+# Ctrl-R is an example script under /usr/share/doc (kept by removing dpkg's doc exclude).
+if [ -r /usr/share/bash-completion/completions/fzf ]; then
+  . /usr/share/bash-completion/completions/fzf
+fi
+if [ -r /usr/share/doc/fzf/examples/key-bindings.bash ]; then
+  . /usr/share/doc/fzf/examples/key-bindings.bash
+fi
+
+# Last, so it replaces the PS1 set above. Interactive only: the stock bashrc returns earlier.
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init bash)"
+fi
+EOF
+}
+append_shell /etc/skel/.bashrc
+append_shell /root/.bashrc
+if [ -n "${USERNAME:-}" ] && [ -f "/home/${USERNAME}/.bashrc" ]; then
+  append_shell "/home/${USERNAME}/.bashrc"
+fi
+EOS
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
