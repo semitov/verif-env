@@ -364,6 +364,94 @@ if [ -n "${USERNAME:-}" ] && [ -f "/home/${USERNAME}/.bashrc" ]; then
 fi
 EOS
 
+# Inline history suggestions, the grey text zsh-autosuggestions draws as you type.
+# Bash has no equivalent. ble.sh provides it, and Starship already registers ble
+# hooks when BLE_VERSION is set. The nightly is pinned: the floating
+# ble-nightly.tar.xz moves, and the last tagged release is from 2023.
+# Sourced with --attach=none just after the interactive guard (before Starship's
+# init, which is at the bottom of bashrc) and attached after that init.
+ARG BLESH_BUILD=20261031+1529427
+RUN bash <<'EOS'
+set -euo pipefail
+build_enc=${BLESH_BUILD//+/%2B}
+curl -fsSL -o /tmp/ble.tar.xz \
+  "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly-${build_enc}.tar.xz"
+mkdir -p /tmp/blesh-src
+tar -xJf /tmp/ble.tar.xz -C /tmp/blesh-src --strip-components=1
+# Docker build has no USER. ble.sh aborts its install check when that is empty.
+export USER="$(id -un)"
+bash /tmp/blesh-src/ble.sh --install /usr/local/share
+rm -rf /tmp/ble.tar.xz /tmp/blesh-src
+test -s /usr/local/share/blesh/ble.sh
+# If ~/.cache is missing, ble.sh does not create it and falls back to
+# cache.d under the install tree. The tarball ships that directory mode 1755,
+# so a non-root shell cannot create its own entry there.
+chmod 1777 /usr/local/share/blesh/cache.d
+mkdir -p /etc/skel/.cache /root/.cache
+if [ -n "${USERNAME:-}" ] && [ -d "/home/${USERNAME}" ]; then
+  mkdir -p "/home/${USERNAME}/.cache"
+  chown "${USERNAME}:${USERNAME}" "/home/${USERNAME}/.cache"
+fi
+
+# Exit and elapsed marks would sit next to the Starship prompt, which already
+# turns the prompt character red on failure. Suggestions stay on.
+cat > /etc/blerc << 'EOF'
+bleopt complete_auto_complete=1
+bleopt complete_auto_history=1
+bleopt complete_auto_delay=100
+bleopt prompt_eol_mark=
+bleopt exec_errexit_mark=
+bleopt exec_elapsed_mark=
+bleopt exec_exit_mark=
+EOF
+
+python3 - << 'PY'
+import os
+from pathlib import Path
+
+source = (
+    "[[ $- == *i* ]] && { export USER=\"${USER:-$(id -un)}\";"
+    " source -- /usr/local/share/blesh/ble.sh --attach=none --rcfile /etc/blerc; }\n"
+)
+guards = (
+    """# If not running interactively, don't do anything
+case $- in
+    *i*) ;;
+      *) return;;
+esac
+""",
+    """# If not running interactively, don't do anything
+[ -z "$PS1" ] && return
+""",
+)
+
+def insert(path: Path) -> None:
+    if not path.is_file():
+        return
+    text = path.read_text()
+    if "blesh/ble.sh" in text:
+        return
+    for guard in guards:
+        if guard in text:
+            path.write_text(text.replace(guard, guard + "\n" + source, 1))
+            return
+    raise SystemExit(f"no interactive guard in {path}")
+
+insert(Path("/etc/skel/.bashrc"))
+insert(Path("/root/.bashrc"))
+user = os.environ.get("USERNAME", "")
+if user:
+    insert(Path(f"/home/{user}/.bashrc"))
+PY
+
+attach='[[ ! ${BLE_VERSION-} ]] || ble-attach'
+for rc in /etc/skel/.bashrc /root/.bashrc ${USERNAME:+/home/${USERNAME}/.bashrc}; do
+  [ -f "$rc" ] || continue
+  grep -q 'ble-attach' "$rc" && continue
+  printf '\n# After Starship, which registers its ble hooks above.\n%s\n' "$attach" >> "$rc"
+done
+EOS
+
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
 CMD ["/bin/bash"]
