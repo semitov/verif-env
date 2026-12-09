@@ -72,7 +72,7 @@ ARG USER_UID=1000
 ARG USER_GID=1000
 
 LABEL org.opencontainers.image.title="semitov-verif" \
-      org.opencontainers.image.description="SemiTO-V verification environment: Verilator, cocotb, pyuvm, SymbiYosys, riscv-formal, Spike"
+      org.opencontainers.image.description="SemiTO-V verification environment: Verilator, cocotb, pyuvm, SymbiYosys, riscv-formal, Spike, PyVSC, lcov"
 
 # System packages:
 #  - build-essential, ccache: compile the C++ that Verilator generates (ccache speeds rebuilds)
@@ -81,6 +81,8 @@ LABEL org.opencontainers.image.title="semitov-verif" \
 #  - gcc-riscv64-unknown-elf: bare-metal RV32 test programs (freestanding, no C library;
 #    the Compiler team's custom toolchain brings its own when the firmware needs one)
 #  - device-tree-compiler: needed by Spike at run time
+#  - lcov: genhtml and lcov turn Verilator's merged coverage.dat (via
+#    verilator_coverage --write-info) into the HTML code-coverage report
 #  - iproute2: create the TAP interface (Step 6)
 #  - bash-completion: tab completion. Ubuntu's /etc/skel/.bashrc already sources it;
 #    the package is what was missing, including git's completion.
@@ -94,7 +96,7 @@ RUN sed -i '/path-exclude=\/usr\/share\/man/d' /etc/dpkg/dpkg.cfg.d/excludes \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential ccache ca-certificates curl device-tree-compiler git \
       gcc-riscv64-unknown-elf \
-      iproute2 iputils-ping less liblz4-dev make nano perl zlib1g-dev \
+      iproute2 iputils-ping lcov less liblz4-dev make nano perl zlib1g-dev \
       python3 python3-dev python3-venv sudo xz-utils \
       bash-completion bat fd-find file fzf git-delta htop jq lsof man-db \
       neovim openssh-client procps psmisc ripgrep rsync shellcheck tmux tree \
