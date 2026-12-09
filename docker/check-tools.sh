@@ -53,13 +53,16 @@ fi
 n=$(find "${RISCV_TESTS:-/opt/riscv-tests}/isa" -maxdepth 1 -type f -name 'rv32*' 2>/dev/null | wc -l)
 if [ "$n" -gt 0 ]; then row "riscv-tests" "ok ($n RV32 test programs)"
 else row "riscv-tests" "MISSING"; fail=1; fi
+check   "lcov"           lcov --version
+present "genhtml"        genhtml
+present "verilator_cov"  verilator_coverage
 echo
 echo "Python"
 check "python" python3 --version
 python3 - <<'EOF' || fail=1
 from importlib.metadata import version, PackageNotFoundError
 bad = False
-for pkg in ("cocotb", "pyuvm", "cocotb-coverage", "pytest", "scapy"):
+for pkg in ("cocotb", "pyuvm", "cocotb-coverage", "pyvsc", "pyucis", "pytest", "scapy"):
     try:
         print(f"  {pkg:<22} {version(pkg)}")
     except PackageNotFoundError:
