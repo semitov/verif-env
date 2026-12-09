@@ -10,10 +10,11 @@ Image (public): [`ghcr.io/semitov/semitov-verif-env:latest`](https://ghcr.io/sem
 | Included | Role |
 | --- | --- |
 | Verilator, Yosys, SymbiYosys, SMT solvers | Via [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) |
-| cocotb, pyuvm, cocotb-coverage | Python verification (pinned in `docker/requirements.txt`) |
+| cocotb, pyuvm, cocotb-coverage, PyVSC, PyUCIS | Python verification (pinned in `docker/requirements.txt`) |
 | Spike (lowRISC cosim), ACT4, riscv-formal | ISA sim, [Architectural Certification Tests](https://github.com/riscv/riscv-arch-test) (ACT4 Framework; replaces deprecated RISCOF), formal checkers |
 | RISC-V GCC | Bare-metal RV32 programs (`gcc-riscv64-unknown-elf`) |
 | Verible | Verilog/SystemVerilog language server, formatter, and style linter |
+| lcov | `lcov` and `genhtml`: HTML code-coverage report from Verilator's `coverage.dat` |
 
 First-day guide: **[docs/SETUP.md](docs/SETUP.md)**.
 
@@ -114,6 +115,7 @@ Every version is pinned:
 | Spike | `SPIKE_COMMIT` (lowRISC `ibex_cosim`) |
 | riscv-formal / ACT4 (`riscv-arch-test`) | Their `*_COMMIT` ARGs in the Dockerfile |
 | Python packages | `docker/requirements.txt` |
+| lcov | Distro package (`apt` in `docker/Dockerfile`) |
 | Base OS / RISC-V GCC | `ubuntu:24.04` + distro package |
 
 Change pins on a branch, open a PR, merge when CI is green. The *Build verification image* workflow publishes a new multi-arch image. Teammates refresh with **Dev Containers: Rebuild Container**.
