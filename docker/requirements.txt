@@ -6,3 +6,5 @@ pyuvm==5.0.0            # UVM structure (agents, scoreboards) in Python
 cocotb-coverage==2.0    # functional coverage
 pytest==9.2.0           # test runner used by cocotb's Python runner
 scapy==2.8.0            # build, send and capture Ethernet frames over TAP (Step 6)
+pyvsc==1.1.0            # functional coverage and constrained random (covergroups on the RVFI monitor)
+pyucis==0.2.2           # UCIS coverage database: merge and report coverage from PyVSC
